@@ -1,4 +1,4 @@
-# Only the ingress controller (which fronts an authenticating proxy) may reach the API.
+# Only the authenticating proxy (examples/oauth2-proxy.yaml) and the ingress controller may reach the API.
 # Egress is limited to DNS and HTTPS (identity provider JWKS, optional model endpoint).
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -10,6 +10,8 @@ spec:
   policyTypes: [Ingress, Egress]
   ingress:
     - from:
+        - podSelector:
+            matchLabels: {app: oauth2-proxy}
         - namespaceSelector:
             matchLabels: {kubernetes.io/metadata.name: ingress-nginx}
       ports:

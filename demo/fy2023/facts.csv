@@ -1,0 +1,8 @@
+fact_id,fiscal_year,metric,segment,basis,value,currency,page,printed_page,text,confidence
+ns23-revenue,2023,revenue,consolidated,GAAP,100000000,USD,3,2,FY2023 consolidated revenue was USD 100 million.,1.0
+ns23-operating-income,2023,operating_income,consolidated,GAAP,10000000,USD,3,2,FY2023 operating income was USD 10 million.,1.0
+ns23-net-income,2023,net_income,consolidated,GAAP,7200000,USD,3,2,FY2023 net income was USD 7.2 million.,1.0
+ns23-revenue-commercial,2023,revenue,commercial,GAAP,68000000,USD,4,3,Commercial segment revenue was USD 68 million in FY2023.,0.99
+ns23-revenue-public,2023,revenue,public_sector,GAAP,32000000,USD,4,3,Public sector segment revenue was USD 32 million in FY2023.,0.99
+ns23-revenue-drivers,2023,revenue_drivers,consolidated,GAAP,,,2,1,Management attributed FY2023 revenue growth to new public sector framework contracts and higher seat counts among existing commercial customers.,0.97
+ns23-margin-drivers,2023,margin_drivers,consolidated,GAAP,,,2,1,"Management attributed FY2023 operating margin to the completion of the data centre consolidation programme, partly offset by investment in the sales team.",0.97

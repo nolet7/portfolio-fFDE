@@ -1,0 +1,12 @@
+{
+  "doc_id": "ns-ar-fy2023",
+  "title": "FY2023 annual report",
+  "fiscal_year": 2023,
+  "period_end": "2023-12-31",
+  "filed_at": "2024-03-15",
+  "revision": 1,
+  "supersedes": null,
+  "classification": "internal",
+  "allowed_roles": ["analyst", "controller"],
+  "file": "demo/fy2023/northstar-fy2023-annual-report.pdf"
+}

@@ -1,0 +1,25 @@
+# TLS ingress (ingress-nginx + cert-manager) routing all traffic through oauth2-proxy.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: northstar-finance
+  namespace: northstar-finance
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt
+    nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/proxy-body-size: 16k
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts: [analyzer.example.com]
+      secretName: northstar-finance-tls
+  rules:
+    - host: analyzer.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: oauth2-proxy
+                port: {name: http}

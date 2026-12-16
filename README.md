@@ -30,6 +30,15 @@ flowchart TD
     G["Ingestion CLI: register document (hash) + import reviewed table facts"] --> S
 ```
 
+## Quick start
+
+```bash
+make demo          # Docker: builds, starts on http://127.0.0.1:8000 and runs the scripted walkthrough
+make demo-import   # imports the FY2023 annual report live, then: make demo-walkthrough
+```
+
+The demo data and a 10-minute talk track are in [demo/README.md](demo/README.md). For every deployment path (Compose, local Python, a single VM with TLS, Kubernetes with SSO), see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
 ## Run locally
 
 Python 3.12 is required.
