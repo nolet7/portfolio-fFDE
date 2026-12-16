@@ -1,77 +1,47 @@
-# Atlas Travel Claims | Enterprise FDE Capstone
+# Northstar Financial Report Analyzer
 
-Atlas Travel Insurance is a fictional customer whose handlers spend time finding the right policy wording before approving reimbursement. This case study follows the customer from discovery through a reproducible shadow-mode deployment and a sandbox payment pilot.
+Northstar is a fictional mid-size company. Its FP&A analysts reconcile numbers across annual reports and manually trace management commentary before sharing findings with leadership. This FDE pilot gives analysts a browser workspace for questions about reported revenue, growth drivers, and operating margin. Answers include source excerpts and page references.
 
-## What the pilot delivers
+## Demo
 
-- Versioned, tenant-scoped policy retrieval with cited evidence and deterministic payout calculations.
-- Optional Ollama explanation generation. The demo runs with a rule-based explanation when Ollama is unavailable. Model text never drives payment or approval.
-- HTTP adapters for a customer claims system and a payment processor, with synthetic provider endpoints.
-- Tenant-scoped claims and queue visibility, signed OIDC token validation for configured deployments, and an approver role for moving funds in the sandbox.
-- Audit records, request IDs, a transactional payment outbox, leased jobs, retries and provider idempotency.
-- A claims dashboard, operational metrics, replay evaluation and a simulated ROI estimate.
-
-[Customer discovery](docs/discovery.md) · [Operations runbook](docs/runbook.md)
-
-## Architecture
+Ask **Why did revenue grow from FY2024 to FY2025?** The sample shows **25.00%** growth, the two reported revenue values, and management's stated drivers. Ask **What was FY2025 operating margin?** to see **12.00%** calculated from operating income and revenue. Ask **Forecast FY2026 revenue** to exercise the refusal path.
 
 ```mermaid
 flowchart TD
-  H["Claims handler or approver"] --> D["Claims dashboard"]
-  D --> A["FastAPI and OIDC validation"]
-  A --> C["Customer claims API"]
-  A --> R["Versioned policy retrieval and payout rules"]
-  R --> M["Optional Ollama explanation"]
-  A --> S["Claims, audit and outbox storage"]
-  S --> W["Leased payment worker"]
-  W --> P["Sandbox payment API"]
-  A --> T["Readiness and tenant metrics"]
+    U["Finance analyst"] --> A["Browser UI and FastAPI"]
+    A --> I["Bearer identity and tenant scope"]
+    I --> R["Year-filtered lexical retrieval"]
+    D["Synthetic report excerpts and table facts"] --> R
+    R --> C["Decimal calculations and citation assembly"]
+    C --> U
+    C --> M["Optional Ollama follow-up suggestion"]
+    A --> T["Readiness and correlated outcome logs"]
 ```
 
-## Run the case study
+## Run locally
 
-With Docker Compose, copy `.env.example` to `.env` and set distinct synthetic handler and approver tokens. Leave `PAYOUT_MODE=shadow` for a review-only run, or set it to `sandbox` for the payment demonstration.
+Install `requirements.txt` with Python 3.12. Copy `.env.example` to `.env` and set a local demo token in `DEMO_HANDLER_TOKEN`. Load the environment into your shell or run:
 
 ```bash
-docker compose up --build -d
+docker build -t northstar-finance .
+docker run --rm --env-file .env -p 127.0.0.1:8000:8000 northstar-finance
 ```
 
-Open [the local dashboard](http://localhost:8000) and enter the demo handler token. Assess `CLM-1002` to see the second-half policy and $125 recommendation. Assess `CLM-1003` to see an evidence referral. For the payment demo, switch to the approver token, reload `CLM-1002`, and confirm the payout. The sandbox intentionally delays the first response after recording the payment. Refresh the claim to see the retry and completed payout in the audit. Open **View metrics** to see tenant-scoped claim counts and payment attempts.
-
-To run without Docker, install `requirements.txt` in a Python 3.12 environment, export `AUTH_MODE=demo` and the demo tokens, and start these processes from the repository root in separate terminals:
-
-```bash
-uvicorn app.mock:app --port 8001 --no-access-log
-uvicorn app.main:app --port 8000 --no-access-log
-python -m app.worker
-```
-
-For the native timeout demo, set `MOCK_TIMEOUT_CLAIM=CLM-1002` on the mock process and `PAYOUT_MODE=sandbox` on the API process. In a native run, set `OLLAMA_URL` and optionally `OLLAMA_MODEL` on the API process to enable generated explanations.
+For a native run, export the same variables and start `uvicorn app.main:app --port 8000 --no-access-log`. Open the [local dashboard](http://localhost:8000) and enter the demo token. `POST /ask` accepts a JSON object with a `question` string and a bearer token. `GET /health` checks that the report corpus can be loaded.
 
 ```bash
 python -m unittest discover -s tests -v
-python -m evaluation.replay
-python -m evaluation.smoke
+python -m evaluation
 ```
 
-The smoke script reads exported demo tokens. Use `--sandbox` only with a fresh synthetic sandbox to exercise payment explicitly.
+## Customer pilot and operating boundaries
 
-## Metrics and business case
+Start with a read-only FP&A pilot. The analyst lead validates annual-report values and explanatory evidence. The security owner validates report access through the customer's issuer and tests cross-tenant isolation. Measure report lookup time on the same tasks before and after deployment, alongside citation accuracy and refusal quality.
 
-| Metric | Result |
-|---|---|
-| Decision and amount agreement | 4 of 4 labeled synthetic claims in the deterministic replay |
-| Cases packaged for review | 2 of 4 synthetic claims |
-| Evidence referrals | 1 of 4 synthetic claims |
-| Cycle-time reduction | 58.3% in the scenario assuming 12 minutes manually and 5 minutes with assistance |
-| Gross annual staff capacity | 700 hours, or $31,500 at $45 per hour and 6,000 annual cases |
+The checked-in corpus contains pre-extracted synthetic evidence with deterministic source IDs. The default path uses lexical retrieval, supported question patterns, and deterministic calculations. Set `OLLAMA_URL` to enable an optional model-generated follow-up suggestion in the API response. The answer and citations are produced independently of that suggestion, so a model timeout still returns the report-backed answer.
 
-The labor figures are assumptions, before software and operations costs. A customer pilot should time equivalent queues and use operational costs to calculate net ROI. Four cases verify the fixture behavior and provide a starting point for a larger held-out evaluation.
+Configure `OIDC_JWKS_URL`, `OIDC_ISSUER`, `OIDC_AUDIENCE`, and the finance group mappings for federated verification. Use an issuer-controlled tenant claim and a customer-managed token acquisition flow. Outcome logs include request IDs without question or report text.
 
-## Security and production handoff
+## Evaluation and production handoff
 
-Compose binds the console to localhost and uses synthetic bearer credentials. For federated validation, configure `OIDC_JWKS_URL`, `OIDC_ISSUER`, `OIDC_AUDIENCE`, an issuer-controlled `tenant` claim, and group mappings with `OIDC_APPROVER_GROUP` and `OIDC_HANDLER_GROUP`. Put the service behind TLS, configure a customer IdP and token acquisition flow, and validate mappings before real use.
-
-SQLite with WAL supports this single-host deployment. Production rollout requires managed PostgreSQL and migrations, durable centralized audit retention, customer-approved policy ingestion and evidence access, end-to-end OIDC verification, formal SLOs, provider reconciliation and a larger model evaluation set. The sample accepts verified evidence from the source API and keeps the optional model outside the transactional workflow.
-
-The implementation is an original case study informed by [UnderCover](https://github.com/ed-donner/undercover) and the Project 100 capstone brief.
+The golden replay measures Recall@5, fact matches, exact citation sets, correct refusals, and engine latency on six synthetic questions. It does not estimate production accuracy or business savings. For a customer deployment, add PDF and table ingestion with document revision tracking, a persistent hybrid index with document-level entitlements, customer identity integration tests, and a held-out evaluation with ambiguous, conflicting, and missing disclosures. Use richer semantic retrieval only after measuring the baseline.
