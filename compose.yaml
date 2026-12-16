@@ -1,0 +1,33 @@
+services:
+  api:
+    build: .
+    environment:
+      AUTH_MODE: demo
+      DEMO_HANDLER_TOKEN: ${DEMO_HANDLER_TOKEN:?Set DEMO_HANDLER_TOKEN in .env}
+      DEMO_APPROVER_TOKEN: ${DEMO_APPROVER_TOKEN:?Set DEMO_APPROVER_TOKEN in .env}
+      PAYOUT_MODE: ${PAYOUT_MODE:-shadow}
+      CLAIMS_DB: /state/claims.db
+      CUSTOMER_CLAIMS_URL: http://mock:8001
+      CUSTOMER_PAYMENTS_URL: http://mock:8001
+    volumes: [claims:/state]
+    ports: ["127.0.0.1:8000:8000"]
+    depends_on: [mock]
+  worker:
+    build: .
+    command: [python, -m, app.worker]
+    environment:
+      CLAIMS_DB: /state/claims.db
+      CUSTOMER_PAYMENTS_URL: http://mock:8001
+    volumes: [claims:/state]
+    depends_on: [mock]
+    restart: on-failure
+  mock:
+    build: .
+    command: [uvicorn, app.mock:app, --host, 0.0.0.0, --port, "8001", --no-access-log]
+    environment:
+      PAYMENTS_DB: /state/payments.db
+      MOCK_TIMEOUT_CLAIM: CLM-1002
+    volumes: [payments:/state]
+volumes:
+  claims:
+  payments:

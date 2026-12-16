@@ -1,0 +1,4 @@
+[
+  {"tenant":"atlas","effective":"2026-01-01","expires":"2026-07-01","version":"2026-H1","section":"4.2","min_hours":4,"cap_cents":10000,"text":"Travel delay meal reimbursement requires a verified receipt and a delay of at least four hours. Meals are limited to $100."},
+  {"tenant":"atlas","effective":"2026-07-01","expires":"2027-01-01","version":"2026-H2","section":"4.2","min_hours":6,"cap_cents":12500,"text":"Travel delay meal reimbursement requires a verified receipt and a delay of at least six hours. Meals are limited to $125."}
+]
