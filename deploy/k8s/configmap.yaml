@@ -1,0 +1,20 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: northstar-finance
+data:
+  APP_ENV: prod
+  AUTH_MODE: oidc
+  OIDC_JWKS_URL: https://login.example.com/.well-known/jwks.json
+  OIDC_ISSUER: https://login.example.com/
+  OIDC_AUDIENCE: northstar-analyzer
+  OIDC_ALGORITHMS: RS256
+  OIDC_TENANT_CLAIM: tenant
+  OIDC_GROUPS_CLAIM: groups
+  OIDC_ANALYST_GROUP: finance-analyst
+  OIDC_CONTROLLER_GROUP: finance-controller
+  DATA_DIR: /srv/corpus
+  RATE_LIMIT_PER_MINUTE: "30"
+  MAX_BODY_BYTES: "8192"
+  AUDIT_INCLUDE_QUESTION: "true"
+  LOG_LEVEL: INFO

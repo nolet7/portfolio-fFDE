@@ -1,0 +1,10 @@
+{
+  "schema_version": "2.0",
+  "tenant": "other",
+  "documents": [
+    {"doc_id":"ot-ar-fy2025","title":"Other company confidential report","fiscal_year":2025,"period_end":"2025-12-31","filed_at":"2026-03-01","revision":1,"supersedes":null,"sha256":"fc81fa1557b648b9cdd180f9e31c0c844fbf4d55b4bb35f69a9d1d0fe3d64492","classification":"confidential","allowed_roles":["analyst","controller"]}
+  ],
+  "facts": [
+    {"fact_id":"ot25-revenue","doc_id":"ot-ar-fy2025","fiscal_year":2025,"period_type":"annual","metric":"revenue","segment":"consolidated","basis":"GAAP","value":"999000000","currency":"USD","page":3,"printed_page":"3","text":"Confidential fixture for testing tenant isolation: revenue was USD 999 million.","extraction":{"method":"manual","extracted_by":"qa@other.example","reviewed_by":"qa-lead@other.example","reviewed_at":"2026-04-02","confidence":"1.0"}}
+  ]
+}

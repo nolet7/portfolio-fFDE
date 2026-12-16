@@ -1,0 +1,313 @@
+{
+  "$defs": {
+    "Document": {
+      "additionalProperties": false,
+      "properties": {
+        "allowed_roles": {
+          "items": {
+            "$ref": "#/$defs/Role"
+          },
+          "minItems": 1,
+          "title": "Allowed Roles",
+          "type": "array"
+        },
+        "classification": {
+          "enum": [
+            "public",
+            "internal",
+            "confidential",
+            "restricted"
+          ],
+          "title": "Classification",
+          "type": "string"
+        },
+        "doc_id": {
+          "pattern": "^[a-z0-9][a-z0-9-]{2,79}$",
+          "title": "Doc Id",
+          "type": "string"
+        },
+        "filed_at": {
+          "format": "date",
+          "title": "Filed At",
+          "type": "string"
+        },
+        "fiscal_year": {
+          "maximum": 2100,
+          "minimum": 1990,
+          "title": "Fiscal Year",
+          "type": "integer"
+        },
+        "period_end": {
+          "format": "date",
+          "title": "Period End",
+          "type": "string"
+        },
+        "revision": {
+          "minimum": 1,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "supersedes": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z0-9][a-z0-9-]{2,79}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Supersedes"
+        },
+        "title": {
+          "maxLength": 200,
+          "minLength": 3,
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "doc_id",
+        "title",
+        "fiscal_year",
+        "period_end",
+        "filed_at",
+        "revision",
+        "sha256",
+        "classification",
+        "allowed_roles"
+      ],
+      "title": "Document",
+      "type": "object"
+    },
+    "Extraction": {
+      "additionalProperties": false,
+      "properties": {
+        "confidence": {
+          "anyOf": [
+            {
+              "maximum": 1.0,
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "title": "Confidence"
+        },
+        "extracted_by": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Extracted By",
+          "type": "string"
+        },
+        "method": {
+          "enum": [
+            "manual",
+            "table_parser",
+            "ocr"
+          ],
+          "title": "Method",
+          "type": "string"
+        },
+        "reviewed_at": {
+          "format": "date",
+          "title": "Reviewed At",
+          "type": "string"
+        },
+        "reviewed_by": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Reviewed By",
+          "type": "string"
+        }
+      },
+      "required": [
+        "method",
+        "extracted_by",
+        "reviewed_by",
+        "reviewed_at",
+        "confidence"
+      ],
+      "title": "Extraction",
+      "type": "object"
+    },
+    "Fact": {
+      "additionalProperties": false,
+      "properties": {
+        "basis": {
+          "default": "GAAP",
+          "enum": [
+            "GAAP",
+            "IFRS",
+            "non-GAAP"
+          ],
+          "title": "Basis",
+          "type": "string"
+        },
+        "currency": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Z]{3}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Currency"
+        },
+        "doc_id": {
+          "pattern": "^[a-z0-9][a-z0-9-]{2,79}$",
+          "title": "Doc Id",
+          "type": "string"
+        },
+        "extraction": {
+          "$ref": "#/$defs/Extraction"
+        },
+        "fact_id": {
+          "pattern": "^[a-z0-9][a-z0-9-]{2,79}$",
+          "title": "Fact Id",
+          "type": "string"
+        },
+        "fiscal_year": {
+          "maximum": 2100,
+          "minimum": 1990,
+          "title": "Fiscal Year",
+          "type": "integer"
+        },
+        "metric": {
+          "$ref": "#/$defs/Metric"
+        },
+        "page": {
+          "description": "1-based page index in the source PDF",
+          "minimum": 1,
+          "title": "Page",
+          "type": "integer"
+        },
+        "period_type": {
+          "const": "annual",
+          "default": "annual",
+          "title": "Period Type",
+          "type": "string"
+        },
+        "printed_page": {
+          "anyOf": [
+            {
+              "maxLength": 12,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Page label printed on the page",
+          "title": "Printed Page"
+        },
+        "segment": {
+          "default": "consolidated",
+          "pattern": "^[a-z][a-z0-9_]{1,40}$",
+          "title": "Segment",
+          "type": "string"
+        },
+        "text": {
+          "maxLength": 2000,
+          "minLength": 10,
+          "title": "Text",
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Value"
+        }
+      },
+      "required": [
+        "fact_id",
+        "doc_id",
+        "fiscal_year",
+        "metric",
+        "page",
+        "text",
+        "extraction"
+      ],
+      "title": "Fact",
+      "type": "object"
+    },
+    "Metric": {
+      "enum": [
+        "revenue",
+        "operating_income",
+        "net_income",
+        "revenue_drivers",
+        "margin_drivers"
+      ],
+      "title": "Metric",
+      "type": "string"
+    },
+    "Role": {
+      "enum": [
+        "analyst",
+        "controller"
+      ],
+      "title": "Role",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "documents": {
+      "items": {
+        "$ref": "#/$defs/Document"
+      },
+      "minItems": 1,
+      "title": "Documents",
+      "type": "array"
+    },
+    "facts": {
+      "items": {
+        "$ref": "#/$defs/Fact"
+      },
+      "minItems": 1,
+      "title": "Facts",
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "2.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "tenant": {
+      "pattern": "^[a-z][a-z0-9-]{1,62}$",
+      "title": "Tenant",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "tenant",
+    "documents",
+    "facts"
+  ],
+  "title": "Corpus",
+  "type": "object"
+}

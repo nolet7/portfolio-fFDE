@@ -1,0 +1,8 @@
+# Development and CI tooling. Regenerate with:
+#   pip-compile --generate-hashes --allow-unsafe -o requirements-dev.txt requirements-dev.in
+-c requirements.txt
+bandit
+coverage
+mypy
+pip-audit
+ruff

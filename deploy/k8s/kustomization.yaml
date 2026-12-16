@@ -1,0 +1,14 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: northstar-finance
+resources:
+  - namespace.yaml
+  - configmap.yaml
+  - deployment.yaml
+  - service.yaml
+  - pdb.yaml
+  - networkpolicy.yaml
+images:
+  - name: northstar-finance
+    newName: ghcr.io/nolet7/northstar-finance # set to your registry; pin by digest at release
+    newTag: "1.0.0"
