@@ -1,7 +1,0 @@
-[
-  {"id":"CLM-1001","tenant":"atlas","incident_date":"2026-06-15","delay_hours":8,"expense_cents":8200,"evidence_verified":true},
-  {"id":"CLM-1002","tenant":"atlas","incident_date":"2026-10-15","delay_hours":8,"expense_cents":15000,"evidence_verified":true},
-  {"id":"CLM-1003","tenant":"atlas","incident_date":"2026-10-15","delay_hours":8,"expense_cents":9000,"evidence_verified":false},
-  {"id":"CLM-1004","tenant":"atlas","incident_date":"2026-10-15","delay_hours":5,"expense_cents":6000,"evidence_verified":true},
-  {"id":"CLM-1001","tenant":"other","incident_date":"2026-06-15","delay_hours":8,"expense_cents":2100,"evidence_verified":true}
-]

@@ -1,82 +1,43 @@
 <!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Atlas Travel Claims</title>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Northstar Financial Reports</title>
 <style>
-:root{font:16px system-ui;color:#172c35;background:#edf2f1}*{box-sizing:border-box}
-header{background:#14323a;color:white;padding:1rem max(5%,calc((100% - 1020px)/2))}
-main{max-width:1020px;margin:2rem auto;padding:0 1rem;display:grid;grid-template-columns:minmax(230px,1fr) 2fr;gap:1rem}
-section{background:white;border:1px solid #cfdcda;border-radius:12px;padding:1.25rem}h1,h2{margin-top:0}
-label{display:block;margin:.65rem 0}input,button{font:inherit;padding:.55rem;border-radius:6px;border:1px solid #9cb3b0}
-input{width:100%}button{background:#205953;color:white;margin:.2rem;cursor:pointer}button:disabled{opacity:.4;cursor:default}
-pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f2f6f5;padding:.8rem}#note{margin-top:.5rem}
-@media(max-width:680px){main{grid-template-columns:1fr}}
+*{box-sizing:border-box}body{margin:0;background:#e9eef3;color:#142531;font:16px system-ui}
+header{background:#152f48;color:white;padding:1.3rem max(5%,calc((100% - 880px)/2))}
+main{max-width:920px;margin:2rem auto;padding:0 1rem}section,form{background:white;border-radius:12px;padding:1.4rem;margin-bottom:1rem}
+input,textarea,button{font:inherit;padding:.65rem;border-radius:6px;border:1px solid #a9b9c9}label{display:block;margin:.7rem 0}input,textarea{width:100%;display:block}
+button{background:#1b5572;color:white;cursor:pointer}li{margin:.6rem 0}small{color:#425b70}
 </style>
-</head>
-<body>
-<header><strong>Atlas Travel Claims</strong></header>
-<main>
-<section aria-label="Claim controls">
-<h2>Claims desk</h2>
-<label>Access token<input id="token" type="password" autocomplete="off"></label>
-<label>Claim ID<input id="id" value="CLM-1001" pattern="[A-Za-z0-9_-]+"></label>
-<button id="assess">Assess claim</button><button id="refresh">Refresh</button>
-<label>Review note<input id="note" maxlength="1000"></label>
-<button id="approve" disabled>Approve payout</button><button id="send" disabled>Send back</button>
-<button id="metrics">View metrics</button>
-</section>
-<section>
-<h1>Claim decision</h1>
-<p id="status" role="status">Enter a token and assess a sample claim.</p>
-<div id="decision"></div>
-<pre id="output" hidden></pre>
-</section>
+<header><strong>Northstar Finance</strong></header>
+<main><h1>Financial report analyzer</h1>
+<form id="query"><label>Access token<input id="token" type="password" required autocomplete="off"></label>
+<label>Question<textarea id="question" rows="3" maxlength="500" required>Why did revenue grow from FY2024 to FY2025?</textarea></label>
+<button>Ask reports</button></form>
+<section><h2>Answer</h2><p role="status" id="answer">Ask a question to see the report evidence.</p>
+<ul id="sources"></ul><small id="request"></small></section>
 </main>
 <script>
-const el = (id) => document.getElementById(id);
-let selected = null;
-function actions() {
-  const enabled = selected?.state === "review" && selected.id === el("id").value;
-  el("approve").disabled = !enabled;
-  el("send").disabled = !enabled;
-}
-async function request(path, method = "GET", payload) {
-  el("status").textContent = "Working…";
+const byId = (id) => document.getElementById(id);
+byId("query").onsubmit = async (event) => {
+  event.preventDefault();
+  byId("answer").textContent = "Searching reports…";
+  byId("sources").replaceChildren();
+  byId("request").textContent = "";
   try {
-    const response = await fetch(path, {
-      method,
-      headers: {"Authorization": "Bearer " + el("token").value, "Content-Type": "application/json"},
-      body: payload ? JSON.stringify(payload) : undefined
-    });
+    const response = await fetch("/ask", {method:"POST",
+      headers:{"Authorization":"Bearer " + byId("token").value,"Content-Type":"application/json"},
+      body:JSON.stringify({question:byId("question").value})});
     const result = await response.json();
-    el("status").textContent = response.ok ? "Updated" : "Request failed (" + response.status + ")";
-    el("output").hidden = false;
-    el("output").textContent = JSON.stringify(result, null, 2);
-    selected = response.ok && result.id ? result : null;
-    el("decision").textContent = selected
-      ? selected.state + " · " + (selected.result.cents / 100).toLocaleString("en-US", {style:"currency", currency:"USD"}) + " · " + (selected.result.citation || selected.result.reason)
-      : "";
+    byId("answer").textContent = response.ok ? result.answer : "Request failed (" + response.status + ").";
+    for (const source of result.sources || []) {
+      const item = document.createElement("li");
+      item.textContent = source.source + " · p. " + source.page + " — " + source.text;
+      byId("sources").append(item);
+    }
+    if (result.request_id) byId("request").textContent = "Request " + result.request_id;
   } catch {
-    el("status").textContent = "Could not reach the service.";
-    selected = null;
-    el("decision").textContent = "";
-    el("output").hidden = true;
-  }
-  actions();
-}
-const claim = () => "/claims/" + encodeURIComponent(el("id").value);
-el("id").oninput = actions;
-el("assess").onclick = () => request(claim() + "/assess", "POST");
-el("refresh").onclick = () => request(claim());
-el("metrics").onclick = () => request("/ops");
-el("send").onclick = () => request(claim() + "/send_back", "POST", {revision:selected.revision, note:el("note").value});
-el("approve").onclick = () => {
-  if (confirm("Approve " + selected.id + " for $" + (selected.result.cents / 100).toFixed(2) + "?")) {
-    request(claim() + "/approve", "POST", {revision:selected.revision});
+    byId("answer").textContent = "Could not reach the report service.";
   }
 };
 </script>
-</body>
 </html>

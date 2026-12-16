@@ -28,8 +28,8 @@ def identity(credentials: HTTPAuthorizationCredentials | None = Depends(bearer))
     token = credentials.credentials
     if os.getenv("AUTH_MODE") == "demo":
         for name, role, tenant in (
-            ("DEMO_HANDLER_TOKEN", "handler", "atlas"),
-            ("DEMO_APPROVER_TOKEN", "approver", "atlas"),
+            ("DEMO_HANDLER_TOKEN", "handler", "northstar"),
+            ("DEMO_APPROVER_TOKEN", "approver", "northstar"),
             ("DEMO_OTHER_TOKEN", "approver", "other"),
         ):
             expected = os.getenv(name)
@@ -45,9 +45,9 @@ def identity(credentials: HTTPAuthorizationCredentials | None = Depends(bearer))
             groups = decoded.get("groups", [])
             if not isinstance(groups, list):
                 raise ValueError("Invalid groups")
-            role = "approver" if os.getenv("OIDC_APPROVER_GROUP", "claims-approver") in groups else "handler"
-            if role == "handler" and os.getenv("OIDC_HANDLER_GROUP", "claims-handler") not in groups:
-                raise HTTPException(403, "Claims membership required")
+            role = "approver" if os.getenv("OIDC_APPROVER_GROUP", "finance-admin") in groups else "handler"
+            if role == "handler" and os.getenv("OIDC_HANDLER_GROUP", "finance-analyst") not in groups:
+                raise HTTPException(403, "Finance membership required")
             if isinstance(decoded["tenant"], str) and decoded["tenant"]:
                 return Actor(decoded["sub"], decoded["tenant"], role)
         except (jwt.PyJWTError, ValueError, KeyError):
