@@ -1,0 +1,22 @@
+# Only the ingress controller (which fronts an authenticating proxy) may reach the API.
+# Egress is limited to DNS and HTTPS (identity provider JWKS, optional model endpoint).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: northstar-finance
+spec:
+  podSelector:
+    matchLabels: {app: northstar-finance}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: ingress-nginx}
+      ports:
+        - {port: 8000, protocol: TCP}
+  egress:
+    - ports:
+        - {port: 53, protocol: UDP}
+        - {port: 53, protocol: TCP}
+    - ports:
+        - {port: 443, protocol: TCP}

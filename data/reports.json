@@ -1,7 +1,0 @@
-[
- {"tenant":"northstar","source":"FY2024 annual report","year":2024,"page":18,"topic":"revenue","value":"120000000","text":"FY2024 consolidated revenue was USD 120 million."},
- {"tenant":"northstar","source":"FY2025 annual report","year":2025,"page":20,"topic":"revenue","value":"150000000","text":"FY2025 consolidated revenue was USD 150 million."},
- {"tenant":"northstar","source":"FY2025 annual report","year":2025,"page":21,"topic":"operating income","value":"18000000","text":"FY2025 operating income was USD 18 million."},
- {"tenant":"northstar","source":"FY2025 annual report","year":2025,"page":8,"topic":"revenue drivers","text":"Management attributed FY2025 revenue growth to subscription renewals and expansion in the commercial segment."},
- {"tenant":"other","source":"Other company confidential report","year":2025,"page":3,"topic":"revenue","value":"999000000","text":"Confidential fixture for testing tenant isolation."}
-]

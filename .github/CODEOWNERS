@@ -1,0 +1,6 @@
+# Changes to data, identity and the API contract need owner review.
+*                       @nolet7
+/data/                  @nolet7
+/schema/                @nolet7
+/app/auth.py            @nolet7
+/docs/openapi.json      @nolet7

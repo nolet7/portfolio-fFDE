@@ -1,15 +1,134 @@
 name: Verify financial analyzer
-on: [push, pull_request]
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
 permissions:
   contents: read
+
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: "3.12"
+
 jobs:
-  verify:
+  quality:
+    name: Lint, types, security, data contract
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          python-version: '3.12'
-      - run: python -m pip install -r requirements.txt
-      - run: python -m unittest discover -s tests -v
-      - run: python -m evaluation
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - run: python -m pip install --require-hashes -r requirements.txt -r requirements-dev.txt
+      - name: Ruff lint
+        run: ruff check --output-format github .
+      - name: Ruff format
+        run: ruff format --check .
+      - name: Mypy (strict)
+        run: mypy
+      - name: Bandit
+        run: bandit -q -c pyproject.toml -r app evaluation.py
+      - name: Dependency audit
+        run: |
+          pip-audit --strict --require-hashes --disable-pip -r requirements.txt
+          pip-audit --strict --require-hashes --disable-pip -r requirements-dev.txt
+      - name: Corpus JSON Schema is current
+        run: python -m app.ingest schema schema/corpus.schema.json --check
+      - name: Validate tenant corpora
+        run: |
+          python -m app.ingest validate data/tenants
+          python -m app.ingest validate tests/fixtures/tenants
+
+  test:
+    name: Tests, coverage, evaluation
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - run: python -m pip install --require-hashes -r requirements.txt -r requirements-dev.txt
+      - name: Unit, API, OIDC and contract tests
+        run: coverage run -m unittest discover -s tests -t . -v
+      - name: Coverage gate (90%)
+        run: |
+          coverage report
+          coverage xml
+      - name: Golden-set evaluation
+        run: python -m evaluation --output eval-report.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: test-reports
+          path: |
+            coverage.xml
+            eval-report.json
+          retention-days: 30
+
+  container:
+    name: Build, scan, smoke-test image
+    needs: [quality, test]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          load: true
+          push: false
+          tags: northstar-finance:ci
+      - name: Trivy vulnerability scan
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: northstar-finance:ci
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+      - name: Generate SBOM
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          image: northstar-finance:ci
+          format: spdx-json
+          output-file: sbom.spdx.json
+          upload-artifact: false
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom
+          path: sbom.spdx.json
+          retention-days: 90
+      - name: Production config refuses demo auth
+        run: |
+          if docker run --rm -e AUTH_MODE=demo -e DEMO_ANALYST_TOKEN=ci-analyst-token-123456 northstar-finance:ci; then
+            echo "container started with demo auth in prod" >&2; exit 1
+          fi
+      - name: Smoke test
+        run: |
+          docker run -d --name app -p 127.0.0.1:8000:8000 --read-only --cap-drop ALL \
+            -e APP_ENV=test -e AUTH_MODE=demo -e DEMO_ANALYST_TOKEN=ci-analyst-token-123456 northstar-finance:ci
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8000/readyz && break; sleep 1; done
+          curl -fsS -X POST http://127.0.0.1:8000/v1/ask \
+            -H "Authorization: Bearer ci-analyst-token-123456" -H "Content-Type: application/json" \
+            -d '{"question":"What was FY2025 operating margin?"}' | tee /tmp/ask.json
+          grep -q '"status":"answered"' /tmp/ask.json
+          test "$(docker inspect --format '{{.Config.User}}' northstar-finance:ci)" = "10001:10001"
+      - if: failure()
+        run: docker logs app || true

@@ -1,55 +1,101 @@
+"""Authentication (demo tokens or OIDC JWTs) and role-based authorization."""
+
+from __future__ import annotations
+
 import hmac
-import os
+from collections.abc import Callable
 from dataclasses import dataclass
 from functools import lru_cache
 
 import jwt
-from fastapi import Depends, HTTPException
+from fastapi import Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
+from app.config import Settings
+from app.schema import TENANT_RE, Role
+
 bearer = HTTPBearer(auto_error=False)
+UNAUTHORIZED = {"WWW-Authenticate": "Bearer"}
 
 
 @dataclass(frozen=True)
 class Actor:
     subject: str
     tenant: str
-    role: str
+    role: Role
 
 
-@lru_cache
-def jwks(url):
-    return jwt.PyJWKClient(url, timeout=3)
+@lru_cache(maxsize=8)
+def jwks_client(url: str) -> jwt.PyJWKClient:
+    return jwt.PyJWKClient(url, cache_keys=True, lifespan=600, timeout=3)
 
 
-def identity(credentials: HTTPAuthorizationCredentials | None = Depends(bearer)):
-    if credentials is None:
-        raise HTTPException(401, "Bearer authentication required")
+def _demo(token: str, settings: Settings) -> Actor | None:
+    match: Actor | None = None
+    # Compare against every token so timing does not reveal which one matched.
+    for expected, (role, tenant) in settings.demo_tokens.items():
+        if hmac.compare_digest(token.encode(), expected.encode()):
+            match = Actor(f"demo-{role}-{tenant}", tenant, Role(role))
+    return match
+
+
+def _oidc(token: str, settings: Settings) -> Actor:
+    if not (settings.oidc_jwks_url and settings.oidc_issuer and settings.oidc_audience):
+        raise HTTPException(503, "Identity provider is not configured")
+    try:
+        key = jwks_client(settings.oidc_jwks_url).get_signing_key_from_jwt(token).key
+        claims = jwt.decode(
+            token,
+            key,
+            algorithms=list(settings.oidc_algorithms),
+            issuer=settings.oidc_issuer,
+            audience=settings.oidc_audience,
+            leeway=30,
+            options={"require": ["exp", "iat", "sub", "iss", "aud", settings.oidc_tenant_claim]},
+        )
+    except jwt.PyJWTError as exc:
+        raise HTTPException(401, "Invalid credentials", headers=UNAUTHORIZED) from exc
+    tenant = claims.get(settings.oidc_tenant_claim)
+    subject = claims.get("sub")
+    groups = claims.get(settings.oidc_groups_claim, [])
+    if not isinstance(tenant, str) or not TENANT_RE.fullmatch(tenant):
+        raise HTTPException(401, "Invalid credentials", headers=UNAUTHORIZED)
+    if not isinstance(subject, str) or not subject:
+        raise HTTPException(401, "Invalid credentials", headers=UNAUTHORIZED)
+    if not isinstance(groups, list) or not all(isinstance(g, str) for g in groups):
+        raise HTTPException(401, "Invalid credentials", headers=UNAUTHORIZED)
+    if settings.oidc_controller_group in groups:
+        role = Role.CONTROLLER
+    elif settings.oidc_analyst_group in groups:
+        role = Role.ANALYST
+    else:
+        raise HTTPException(403, "Finance group membership required")
+    return Actor(subject, tenant, role)
+
+
+def identity(request: Request, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> Actor:
+    settings: Settings = request.app.state.settings
+    if credentials is None or credentials.scheme.lower() != "bearer":
+        raise HTTPException(401, "Bearer authentication required", headers=UNAUTHORIZED)
     token = credentials.credentials
-    if os.getenv("AUTH_MODE") == "demo":
-        for name, role, tenant in (
-            ("DEMO_HANDLER_TOKEN", "handler", "northstar"),
-            ("DEMO_APPROVER_TOKEN", "approver", "northstar"),
-            ("DEMO_OTHER_TOKEN", "approver", "other"),
-        ):
-            expected = os.getenv(name)
-            if expected and hmac.compare_digest(token, expected):
-                return Actor(f"demo-{name.lower()}", tenant, role)
-    elif os.getenv("OIDC_JWKS_URL"):
-        try:
-            decoded = jwt.decode(
-                token, jwks(os.environ["OIDC_JWKS_URL"]).get_signing_key_from_jwt(token).key,
-                algorithms=["RS256"], issuer=os.environ["OIDC_ISSUER"],
-                audience=os.environ["OIDC_AUDIENCE"], options={"require": ["exp", "sub", "tenant"]},
-            )
-            groups = decoded.get("groups", [])
-            if not isinstance(groups, list):
-                raise ValueError("Invalid groups")
-            role = "approver" if os.getenv("OIDC_APPROVER_GROUP", "finance-admin") in groups else "handler"
-            if role == "handler" and os.getenv("OIDC_HANDLER_GROUP", "finance-analyst") not in groups:
-                raise HTTPException(403, "Finance membership required")
-            if isinstance(decoded["tenant"], str) and decoded["tenant"]:
-                return Actor(decoded["sub"], decoded["tenant"], role)
-        except (jwt.PyJWTError, ValueError, KeyError):
-            pass
-    raise HTTPException(401, "Invalid credentials")
+    if len(token) > 8192:
+        raise HTTPException(401, "Invalid credentials", headers=UNAUTHORIZED)
+    if settings.auth_mode == "demo":
+        actor = _demo(token, settings)
+        if actor is None:
+            raise HTTPException(401, "Invalid credentials", headers=UNAUTHORIZED)
+    else:
+        actor = _oidc(token, settings)
+    request.state.actor = actor
+    return actor
+
+
+def require(*roles: Role) -> Callable[..., Actor]:
+    allowed = frozenset(roles)
+
+    def dependency(actor: Actor = Depends(identity)) -> Actor:
+        if actor.role not in allowed:
+            raise HTTPException(403, "Insufficient role for this operation")
+        return actor
+
+    return dependency

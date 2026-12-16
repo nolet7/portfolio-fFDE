@@ -1,0 +1,13 @@
+{
+  "minimum": {
+    "status_accuracy": 1.0,
+    "answer_fact_recall": 1.0,
+    "citation_precision": 1.0,
+    "citation_recall": 1.0,
+    "refusal_precision": 1.0,
+    "refusal_recall": 1.0
+  },
+  "maximum": {
+    "p95_engine_ms": 50
+  }
+}

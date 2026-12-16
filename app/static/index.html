@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Northstar Financial Reports</title>
+<link rel="stylesheet" href="/static/app.css">
+<script src="/static/app.js" defer></script>
+</head>
+<body>
+<header><strong>Northstar Finance</strong><span id="version"></span></header>
+<main>
+  <h1>Financial report analyzer</h1>
+  <form id="query">
+    <label id="token-label">Access token<input id="token" type="password" autocomplete="off"></label>
+    <p id="sso-note" hidden>Signed in through your organization's single sign-on.</p>
+    <label>Question<textarea id="question" rows="3" maxlength="500" required>Why did revenue grow from FY2024 to FY2025?</textarea></label>
+    <button>Ask reports</button>
+  </form>
+  <section aria-live="polite">
+    <h2>Answer <span id="badge" class="badge" hidden></span></h2>
+    <p id="answer">Ask a question to see the report evidence.</p>
+    <ul id="parts" class="parts"></ul>
+    <h3>Sources</h3>
+    <ol id="sources"></ol>
+    <aside id="suggestion" hidden><strong>AI-suggested follow-up (unverified):</strong> <span></span></aside>
+    <small id="request"></small>
+  </section>
+</main>
+</body>
+</html>

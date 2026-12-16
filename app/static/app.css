@@ -1,0 +1,19 @@
+*{box-sizing:border-box}
+body{margin:0;background:#e9eef3;color:#142531;font:16px/1.5 system-ui,sans-serif}
+header{background:#152f48;color:#fff;padding:1.3rem max(5%,calc((100% - 880px)/2));display:flex;justify-content:space-between}
+header span{opacity:.7;font-size:.85rem}
+main{max-width:920px;margin:2rem auto;padding:0 1rem}
+section,form{background:#fff;border-radius:12px;padding:1.4rem;margin-bottom:1rem}
+input,textarea,button{font:inherit;padding:.65rem;border-radius:6px;border:1px solid #a9b9c9}
+label{display:block;margin:.7rem 0}
+input,textarea{width:100%;display:block}
+button{background:#1b5572;color:#fff;cursor:pointer}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #f2b705;outline-offset:2px}
+li{margin:.6rem 0}
+small,.meta{color:#425b70}
+.badge{font-size:.8rem;padding:.15rem .5rem;border-radius:999px;vertical-align:middle;background:#dfe8f0}
+.badge.answered{background:#d7f0dd;color:#145c2a}
+.badge.partial{background:#fff1c7;color:#6b4e00}
+.badge.refused{background:#f8d9d9;color:#7a1f1f}
+.parts li.unresolved{color:#7a1f1f}
+aside{margin-top:1rem;padding:.8rem;border-left:4px solid #a9b9c9;background:#f4f7fa}

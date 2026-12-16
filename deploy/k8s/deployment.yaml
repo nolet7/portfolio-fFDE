@@ -1,0 +1,66 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: northstar-finance
+  labels: {app: northstar-finance}
+spec:
+  replicas: 2
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxUnavailable: 0, maxSurge: 1}
+  selector:
+    matchLabels: {app: northstar-finance}
+  template:
+    metadata:
+      labels: {app: northstar-finance}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels: {app: northstar-finance}
+      containers:
+        - name: api
+          image: northstar-finance
+          ports:
+            - {name: http, containerPort: 8000}
+          envFrom:
+            - configMapRef: {name: northstar-finance}
+          # Optional: OLLAMA_API_KEY from a Secret
+          # env:
+          #   - name: OLLAMA_API_KEY
+          #     valueFrom: {secretKeyRef: {name: northstar-finance, key: ollama-api-key}}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {cpu: "1", memory: 512Mi}
+          startupProbe:
+            httpGet: {path: /readyz, port: http}
+            periodSeconds: 2
+            failureThreshold: 30
+          readinessProbe:
+            httpGet: {path: /readyz, port: http}
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: {path: /livez, port: http}
+            periodSeconds: 20
+          volumeMounts:
+            - {name: corpus, mountPath: /srv/corpus, readOnly: true}
+      terminationGracePeriodSeconds: 30
+      volumes:
+        - name: corpus
+          persistentVolumeClaim:
+            claimName: northstar-corpus # populated by the ingestion job; mounted read-only
+            readOnly: true
