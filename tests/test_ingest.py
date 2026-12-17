@@ -124,3 +124,44 @@ class IngestTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DemoKitTests(unittest.TestCase):
+    """The FY2023 demo import must keep working against the shipped corpus."""
+
+    def test_demo_import_validates_and_answers(self):
+        from app.corpus import CorpusStore, View
+        from app.engine import answer
+        from app.ingest import sha256_file
+        from app.schema import Role
+
+        data = make_data_dir()
+        self.addCleanup(shutil.rmtree, data, ignore_errors=True)
+        demo = ROOT / "demo" / "fy2023"
+        meta = json.loads((demo / "document.json").read_text())
+        meta["file"] = str(ROOT / meta["file"])
+        meta_path = data / "meta.json"
+        meta_path.write_text(json.dumps(meta))
+        code, output = run(
+            "import-facts",
+            "--data-dir",
+            str(data),
+            "--tenant",
+            "northstar",
+            "--doc-id",
+            "ns-ar-fy2023",
+            "--csv",
+            str(demo / "facts.csv"),
+            "--register-from",
+            str(meta_path),
+            "--extracted-by",
+            "table-parser@northstar.example",
+            "--reviewed-by",
+            "fpa-lead@northstar.example",
+        )
+        self.assertEqual(code, 0, output)
+        corpus = CorpusStore(data).get("northstar")
+        doc = corpus.document("ns-ar-fy2023")
+        self.assertEqual(doc.sha256, sha256_file(demo / "northstar-fy2023-annual-report.pdf"))
+        result = answer("How did revenue change from FY2023 to FY2025?", View.for_role(corpus, Role.ANALYST))
+        self.assertIn("increased 50.00%", result.answer)

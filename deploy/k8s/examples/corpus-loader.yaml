@@ -1,0 +1,45 @@
+# Creates the corpus volume and a short-lived pod to copy corpora onto it:
+#   kubectl apply -f deploy/k8s/examples/corpus-loader.yaml
+#   kubectl -n northstar-finance wait --for=condition=Ready pod/corpus-loader
+#   kubectl -n northstar-finance cp data/tenants/. corpus-loader:/corpus/
+#   kubectl -n northstar-finance delete pod corpus-loader
+# Two API replicas mount the volume read-only, so the storage class must support
+# ReadOnlyMany or ReadWriteMany (e.g. EFS, Azure Files, Filestore, NFS).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: northstar-corpus
+  namespace: northstar-finance
+spec:
+  accessModes: [ReadWriteMany]
+  resources:
+    requests:
+      storage: 1Gi
+  # storageClassName: efs-sc
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: corpus-loader
+  namespace: northstar-finance
+spec:
+  automountServiceAccountToken: false
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 10001
+    runAsGroup: 10001
+    fsGroup: 10001
+    seccompProfile: {type: RuntimeDefault}
+  containers:
+    - name: loader
+      image: busybox:1.37
+      command: ["sh", "-c", "sleep 3600"]
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities: {drop: [ALL]}
+      volumeMounts:
+        - {name: corpus, mountPath: /corpus}
+  volumes:
+    - name: corpus
+      persistentVolumeClaim: {claimName: northstar-corpus}

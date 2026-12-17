@@ -1,0 +1,69 @@
+# Authenticating front door: users sign in with the corporate IdP, and oauth2-proxy
+# forwards the OIDC ID token to the analyzer as "Authorization: Bearer <token>".
+# Set OIDC_AUDIENCE in configmap.yaml to the oauth2-proxy client id. The ID token
+# must carry the tenant and groups claims (configure these in the IdP app).
+#   kubectl -n northstar-finance create secret generic oauth2-proxy \
+#     --from-literal=client-id=... --from-literal=client-secret=... \
+#     --from-literal=cookie-secret="$(python3 -c 'import secrets;print(secrets.token_urlsafe(24)[:32])')"
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: oauth2-proxy
+  namespace: northstar-finance
+  labels: {app: oauth2-proxy}
+spec:
+  replicas: 2
+  selector:
+    matchLabels: {app: oauth2-proxy}
+  template:
+    metadata:
+      labels: {app: oauth2-proxy}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: oauth2-proxy
+          image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.6
+          args:
+            - --provider=oidc
+            - --oidc-issuer-url=https://login.example.com/
+            - --upstream=http://northstar-finance.northstar-finance.svc.cluster.local
+            - --http-address=0.0.0.0:4180
+            - --reverse-proxy=true
+            - --email-domain=*
+            - --pass-authorization-header=true
+            - --skip-provider-button=true
+            - --cookie-secure=true
+            - --cookie-samesite=lax
+            - --scope=openid email profile groups
+          env:
+            - name: OAUTH2_PROXY_CLIENT_ID
+              valueFrom: {secretKeyRef: {name: oauth2-proxy, key: client-id}}
+            - name: OAUTH2_PROXY_CLIENT_SECRET
+              valueFrom: {secretKeyRef: {name: oauth2-proxy, key: client-secret}}
+            - name: OAUTH2_PROXY_COOKIE_SECRET
+              valueFrom: {secretKeyRef: {name: oauth2-proxy, key: cookie-secret}}
+          ports:
+            - {name: http, containerPort: 4180}
+          readinessProbe:
+            httpGet: {path: /ping, port: http}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {cpu: 500m, memory: 256Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: oauth2-proxy
+  namespace: northstar-finance
+spec:
+  selector: {app: oauth2-proxy}
+  ports:
+    - {name: http, port: 80, targetPort: http}

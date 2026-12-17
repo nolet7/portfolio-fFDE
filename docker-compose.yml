@@ -1,0 +1,55 @@
+# Local demo and single-host deployment.
+#   make demo            # or follow docs/DEPLOYMENT.md step by step
+name: northstar-finance
+
+services:
+  analyzer:
+    build: .
+    image: northstar-finance:local
+    ports:
+      - "127.0.0.1:${PORT:-8000}:8000"
+    environment:
+      APP_ENV: ${APP_ENV:-dev}
+      AUTH_MODE: ${AUTH_MODE:-demo}
+      DATA_DIR: /srv/corpus
+      DEMO_ANALYST_TOKEN: ${DEMO_ANALYST_TOKEN:-}
+      DEMO_CONTROLLER_TOKEN: ${DEMO_CONTROLLER_TOKEN:-}
+      DEMO_OTHER_TOKEN: ${DEMO_OTHER_TOKEN:-}
+      OIDC_JWKS_URL: ${OIDC_JWKS_URL:-}
+      OIDC_ISSUER: ${OIDC_ISSUER:-}
+      OIDC_AUDIENCE: ${OIDC_AUDIENCE:-}
+      OLLAMA_URL: ${OLLAMA_URL:-}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-llama3.2}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    volumes:
+      # The corpus is mounted read-only; imports happen on the host copy and are picked up live.
+      - ${CORPUS_DIR:-./data/tenants}:/srv/corpus:ro
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+  # One-off corpus tooling: docker compose run --rm ingest validate /srv/corpus
+  ingest:
+    profiles: ["tools"]
+    image: northstar-finance:local
+    entrypoint: ["python", "-m", "app.ingest"]
+    working_dir: /srv
+    user: "${HOST_UID:-10001}:${HOST_GID:-10001}"
+    environment:
+      HOME: /tmp
+    volumes:
+      - ${CORPUS_DIR:-./var/demo-data}:/srv/corpus
+      - ./demo:/srv/demo:ro
+
+  # Optional local model for follow-up suggestions:
+  #   OLLAMA_URL=http://ollama:11434 docker compose --profile model up -d
+  #   docker compose exec ollama ollama pull llama3.2
+  ollama:
+    profiles: ["model"]
+    image: ollama/ollama:latest
+    volumes:
+      - ollama:/root/.ollama
+
+volumes:
+  ollama:

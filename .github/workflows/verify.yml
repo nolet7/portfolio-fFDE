@@ -123,12 +123,18 @@ jobs:
       - name: Smoke test
         run: |
           docker run -d --name app -p 127.0.0.1:8000:8000 --read-only --cap-drop ALL \
-            -e APP_ENV=test -e AUTH_MODE=demo -e DEMO_ANALYST_TOKEN=ci-analyst-token-123456 northstar-finance:ci
+            -e APP_ENV=test -e AUTH_MODE=demo -e DEMO_ANALYST_TOKEN=ci-analyst-token-123456 \
+            -e DEMO_CONTROLLER_TOKEN=ci-controller-token-123456 northstar-finance:ci
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8000/readyz && break; sleep 1; done
           curl -fsS -X POST http://127.0.0.1:8000/v1/ask \
             -H "Authorization: Bearer ci-analyst-token-123456" -H "Content-Type: application/json" \
             -d '{"question":"What was FY2025 operating margin?"}' | tee /tmp/ask.json
           grep -q '"status":"answered"' /tmp/ask.json
           test "$(docker inspect --format '{{.Config.User}}' northstar-finance:ci)" = "10001:10001"
+      - name: Demo walkthrough against the container
+        env:
+          DEMO_ANALYST_TOKEN: ci-analyst-token-123456
+          DEMO_CONTROLLER_TOKEN: ci-controller-token-123456
+        run: python3 demo/walkthrough.py --base-url http://127.0.0.1:8000
       - if: failure()
         run: docker logs app || true
